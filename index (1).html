@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Physics Lab</title>
+<meta name="claude:search" content="Симулятор движения тела, брошенного под углом к горизонту. Есть научный режим без сопротивления воздуха и режим реализма с воздухом, ветром и отскоками, выбор предмета, материала и массы, анимация траектории и расчёты.">
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#17263a;--mut:#5b6b7f;--grid:#d5dee7;--acc:#1f5fd1;--alt:#c2410c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1824;--panel:#172334;--ink:#e6edf5;--mut:#9aabbf;--grid:#2a3b52;--acc:#6ea8ff;--alt:#ff9a62;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1824;--panel:#172334;--ink:#e6edf5;--mut:#9aabbf;--grid:#2a3b52;--acc:#6ea8ff;--alt:#ff9a62;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
+h1{grid-column:1/-1;margin:0;font-size:1.6rem}
+section{background:var(--panel);border-radius:10px;padding:14px}
+label{display:block;margin:10px 0 2px}
+input,select{width:100%;accent-color:var(--acc);font:inherit;color:var(--ink);background:var(--panel)}
+input[type=number],select{border:1px solid var(--grid);border-radius:6px;padding:6px}
+button{font:inherit;padding:9px;border-radius:6px;border:1px solid var(--acc);background:none;color:var(--acc);cursor:pointer}
+button[aria-pressed=true],#go{background:var(--acc);color:var(--panel)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#go{width:100%;margin-top:14px}
+canvas{width:100%;height:420px;display:block}
+#out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#out b{display:block;font-size:1.3rem;font-variant-numeric:tabular-nums}
+small,#out span{color:var(--mut)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}canvas{height:300px}}
+main[hidden],#land[hidden]{display:none}
+#land{overflow:hidden}
+#land section{max-width:900px;margin:0 auto;padding:70px 20px;background:none}
+#land .hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center}
+#land h1{font-size:clamp(3.2rem,14vw,8rem);line-height:.95;letter-spacing:-.04em}
+#land h2{font-size:1.9rem;margin:0 0 20px}
+.hero p{font-size:1.2rem;color:var(--mut)}
+#arc{width:100%;height:auto;overflow:visible}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.drop{background:var(--panel);border-radius:12px;padding:18px;border-bottom:4px solid var(--acc);opacity:0}
+.drop h3{margin:0 0 6px}
+.drop.in{animation:fall 1s linear forwards}
+@keyframes fall{0%{opacity:0;transform:translateY(-140px);animation-timing-function:ease-in}45%{opacity:1;transform:none;animation-timing-function:ease-out}65%{transform:translateY(-30px);animation-timing-function:ease-in}82%{transform:none;animation-timing-function:ease-out}91%{transform:translateY(-8px);animation-timing-function:ease-in}100%{opacity:1;transform:none}}
+table{width:100%;border-collapse:collapse;background:var(--panel)}td,th{padding:10px;border-bottom:1px solid var(--grid);text-align:center}td:first-child,th:first-child{text-align:left}
+#ball{position:fixed;right:10px;top:0;width:22px;height:22px;border-radius:50%;background:var(--alt);pointer-events:none}
+.enter{font-size:1.3rem;padding:16px 30px;background:var(--acc);color:var(--panel)}
+@media(prefers-reduced-motion:reduce){.drop{opacity:1}.drop.in{animation:none}#ball{display:none}}
+</style></head><body>
+<div id="land"><div id="ball"></div>
+<section class="hero"><h1>Physics<br>Lab</h1><p>Брось предмет и посмотри, как на самом деле работает физика. Листай вниз.</p>
+<svg id="arc" viewBox="0 0 600 180" aria-hidden="true"><path id="traj" d="M10 170 Q260 -130 520 170 Q550 90 580 170" fill="none" stroke="var(--acc)" stroke-width="4" pathLength="1" stroke-dasharray="1"/><circle id="dot" r="11" fill="var(--alt)"/><path d="M0 182H600" stroke="var(--mut)"/></svg></section>
+<section><h2>Почему Physics Lab</h2><div class="cards"><div class="drop"><h3>Два режима</h3>Научный для точных расчётов и реализм с воздухом, ветром и отскоками.</div><div class="drop"><h3>Настоящие локации</h3>Стадион, пляж, каток, Луна, Марс. Поверхность меняет отскок и трение.</div><div class="drop"><h3>Честный масштаб</h3>Предметы, человек и здания нарисованы 1:1.</div><div class="drop"><h3>Управление временем</h3>Замедляй удар о землю или ускоряй долгий полёт на Луне.</div></div></section>
+<section><h2>Как это работает</h2><div class="cards"><div class="drop"><h3>1. Выбери</h3>Предмет, материал, массу и локацию.</div><div class="drop"><h3>2. Настрой</h3>Высоту, угол и начальную скорость.</div><div class="drop"><h3>3. Бросай</h3>Смотри полёт и сравнивай цифры с расчётом без воздуха.</div></div></section>
+<section><h2>Попробуй проверить</h2><div class="cards"><div class="drop"><h3>Какой угол лучше?</h3>Сравни 30°, 45° и 60° с воздухом и без него.</div><div class="drop"><h3>Важна ли масса?</h3>Брось шарик для пинг-понга и металлический шар в режиме реализма.</div><div class="drop"><h3>Как далеко на Луне?</h3>Повтори один и тот же бросок на Земле и на Луне.</div></div></section>
+<section><h2>Сравнение с PhET Projectile Motion</h2><div style="overflow-x:auto"><table><tr><th>Возможность</th><th>Physics Lab</th><th>PhET</th></tr><tr><td>Сопротивление воздуха</td><td>✓</td><td>✓</td></tr><tr><td>Выбор предметов и массы</td><td>✓</td><td>✓</td></tr><tr><td>Мишень и векторы</td><td>✓</td><td>✓</td></tr><tr><td>Отскоки и трение о поверхность</td><td>✓</td><td>—</td></tr><tr><td>Материалы с разной прыгучестью</td><td>✓</td><td>—</td></tr><tr><td>Нарисованные локации в масштабе</td><td>✓</td><td>—</td></tr><tr><td>Ветер</td><td>✓</td><td>—</td></tr><tr><td>Свой диаметр и коэффициент сопротивления</td><td>—</td><td>✓</td></tr><tr><td>Рулетка для измерений</td><td>—</td><td>✓</td></tr><tr><td>Готовые задания для уроков от учителей</td><td>—</td><td>✓</td></tr></table></div><p><small>PhET — проект Университета Колорадо. Сравнение на декабрь 2026 года.</small></p></section>
+<section style="text-align:center"><h2>Готов к эксперименту?</h2><button class="enter" id="enter">Перейти в симулятор</button></section></div>
+<main hidden>
+<h1><button id="back">← Назад</button> Physics Lab</h1>
+<section>
+<div class="row"><button id="sci" aria-pressed="true">Научный</button><button id="real" aria-pressed="false">Реализм</button></div>
+<label for="obj">Предмет</label><select id="obj"></select>
+<label for="mat">Материал</label><select id="mat"></select>
+<small id="info"></small>
+<label for="m">Масса, кг</label><input id="m" type="number" min="0.001" max="100" step="0.001">
+<label for="v">Начальная скорость: <b id="vv"></b> м/с</label><input id="v" type="range" min="1" max="60" value="20">
+<label for="a">Угол: <b id="av"></b>°</label><input id="a" type="range" min="0" max="90" value="45">
+<label for="h">Высота старта: <b id="hv"></b> м</label><input id="h" type="range" min="0" max="100" value="2">
+<label for="g">Локация</label><select id="g"></select>
+<small id="place"></small>
+<div id="windBox" hidden><label for="w">Ветер: <b id="wv"></b> м/с (минус — навстречу)</label><input id="w" type="range" min="-20" max="20" value="0"></div>
+<label for="aim">Мишень на расстоянии, м</label><input id="aim" type="number" min="0" max="3000" placeholder="не задана">
+<label><input id="vec" type="checkbox" style="width:auto"> Вектор скорости</label>
+<button id="go">Бросить</button>
+</section>
+<section>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">
+<select id="rate" aria-label="Скорость времени"><option value="0.1">Время ×0,1</option><option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1 (реальное)</option><option value="2">×2</option><option value="4">×4</option></select>
+<select id="cam" aria-label="Камера"><option value="0">Вся траектория</option><option value="20" selected>Камера 20 м</option><option value="5">Крупно 5 м</option></select>
+<button id="pause">Пауза</button></div>
+<canvas id="c" aria-label="Траектория полёта"></canvas>
+<div id="out"></div>
+<small id="note"></small>
+</section>
+</main>
+<script>
+// название, масса кг, радиус м, коэффициент сопротивления, материал
+const OBJ=[["Теннисный мяч",.058,.033,.55,0],["Футбольный мяч",.43,.11,.25,1],["Баскетбольный мяч",.62,.12,.47,0],["Шарик для пинг-понга",.0027,.02,.47,2],["Металлический шар",7.26,.06,.47,3],["Деревянный кубик",.6,.05,1.05,4],["Комок пластилина",.2,.035,.5,5]];
+// название, прыгучесть e, трение о землю
+const MAT=[["Резина",.75,.6],["Кожа",.65,.5],["Пластик",.85,.3],["Сталь",.35,.2],["Дерево",.5,.4],["Пластилин",.03,.9]];
+// название, g, плотность воздуха, множитель прыгучести, множитель трения, верх неба, низ неба, земля
+const LOC=[["Стадион (газон)",9.81,1.225,.8,1,"#4f9be8","#cfe8ff","#3f9b46"],["Спортзал (паркет)",9.81,1.225,1,.9,"#d9c9a8","#f3ead8","#c58a4a"],["Городская улица (асфальт)",9.81,1.225,.95,1.1,"#7fb2e5","#e3eef8","#4a4f57"],["Пляж (песок)",9.81,1.225,.25,1.5,"#35a7e0","#bfeaf5","#e8cd8b"],["Каток (лёд)",9.81,1.225,.9,.1,"#9cc3de","#e8f4fb","#d3eefa"],["Луна (пыль)",1.62,0,.4,1.2,"#02030a","#151a2b","#9a9a9e"],["Марс (грунт)",3.72,.02,.5,1.1,"#b9704f","#eab892","#9c4a28"]];
+const $=id=>document.getElementById(id);
+LOC.forEach((l,i)=>$("g").add(new Option(l[0],i)));
+let real=false,sim,ideal,raf;
+OBJ.forEach((o,i)=>$("obj").add(new Option(o[0],i)));
+MAT.forEach((x,i)=>$("mat").add(new Option(x[0],i)));
+
+function run(air){
+  const o=OBJ[$("obj").value],base=MAT[$("mat").value],L=LOC[$("g").value],g=L[1],mat=[base[0],Math.min(.95,base[1]*L[3]),Math.min(1,base[2]*L[4])];
+  const m=Math.min(100,Math.max(.001,+$("m").value||o[1])),v=+$("v").value,a=$("a").value*Math.PI/180,h=+$("h").value;
+  const w=air&&$("g").value!="1"&&$("g").value!="5"?+$("w").value:0,k=air?.5*L[2]*o[3]*Math.PI*o[2]**2/m:0;
+  let s=[0,h,v*Math.cos(a),v*Math.sin(a)],t=0,H=h,first=null,n=0,dt=.001;
+  const pts=[[0,0,h]];
+  const f=s=>{const rx=s[2]-w,sp=Math.hypot(rx,s[3]);return[s[2],s[3],-k*sp*rx,-g-k*sp*s[3]]};
+  for(let i=1;t<200;i++){
+    const d=f(s),mid=s.map((q,j)=>q+d[j]*dt/2),d2=f(mid),p=s;
+    s=s.map((q,j)=>q+d2[j]*dt);t+=dt;H=Math.max(H,s[1]);
+    if(s[1]<=0&&s[3]<0){
+      const r=p[1]/(p[1]-s[1]||1);
+      s=s.map((q,j)=>p[j]+(q-p[j])*r);t-=dt*(1-r);s[1]=0;
+      if(!first)first={t,x:s[0],v:Math.hypot(s[2],s[3])};
+      const down=-s[3];
+      if(!air||down*mat[1]<.4){pts.push([t,s[0],0]);break}
+      s[3]=down*mat[1];n++;
+      s[2]-=Math.sign(s[2])*Math.min(Math.abs(s[2]),mat[2]*(1+mat[1])*down*.4);
+    }
+    if(i%10==0||s[1]==0)pts.push([t,s[0],s[1]]);
+  }
+  if(!air){ // точные формулы
+    const vy=v*Math.sin(a),vx=v*Math.cos(a),T=(vy+Math.sqrt(vy*vy+2*g*h))/g;
+    first={t:T,x:vx*T,v:Math.hypot(vx,vy-g*T)};H=h+vy*vy/(2*g);
+  }
+  return{pts,H,first,n,m};
+}
+
+
+function shape(x,type,cx,cy,R,rot){
+  x.save();x.translate(cx,cy);x.rotate(rot);x.scale(R/20,R/20);R=20;x.lineWidth=1.5;
+  const circ=(a,b,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
+  const ln=(p,c)=>{x.strokeStyle=c;x.beginPath();p();x.stroke()};
+  if(type==0){circ(0,0,R,"#cde335");ln(()=>x.arc(-R*1.25,0,R,-.72,.72),"#fff");ln(()=>x.arc(R*1.25,0,R,2.42,3.86),"#fff")}
+  else if(type==1){circ(0,0,R,"#fff");const five=(a,b,r)=>{x.fillStyle="#111";x.beginPath();for(let i=0;i<5;i++){const q=i*1.257-1.571;x.lineTo(a+r*Math.cos(q),b+r*Math.sin(q))}x.fill()};five(0,0,R*.38);for(let i=0;i<5;i++){const q=i*1.257+1.571;five(R*.85*Math.cos(q),R*.85*Math.sin(q),R*.2);ln(()=>{x.moveTo(R*.38*Math.cos(q+3.14),R*.38*Math.sin(q+3.14));x.lineTo(R*.8*Math.cos(q+3.14),R*.8*Math.sin(q+3.14))},"#111")}ln(()=>x.arc(0,0,R,0,7),"#111")}
+  else if(type==2){circ(0,0,R,"#e8731f");ln(()=>{x.moveTo(-R,0);x.lineTo(R,0);x.moveTo(0,-R);x.lineTo(0,R)},"#2b1608");ln(()=>x.arc(-R*1.3,0,R,-.69,.69),"#2b1608");ln(()=>x.arc(R*1.3,0,R,2.45,3.83),"#2b1608");ln(()=>x.arc(0,0,R,0,7),"#2b1608")}
+  else if(type==3){circ(0,0,R*.75,"#fff8ec");ln(()=>x.arc(0,0,R*.75,0,7),"#d98b2b");x.fillStyle="#d98b2b";x.fillRect(-R*.35,-1,R*.7,2)}
+  else if(type==4){const gr=x.createRadialGradient(-R*.4,-R*.4,1,0,0,R);gr.addColorStop(0,"#f4f7fa");gr.addColorStop(.4,"#9aa5b1");gr.addColorStop(1,"#333b45");circ(0,0,R,gr)}
+  else if(type==5){const a=R*.9;x.fillStyle="#c68a4b";x.fillRect(-a,-a,2*a,2*a);ln(()=>{x.rect(-a,-a,2*a,2*a);for(const q of[-.45,0,.45]){x.moveTo(-a,q*a);x.bezierCurveTo(-a/3,q*a-4,a/3,q*a+4,a,q*a)}},"#6b4220")}
+  else{x.fillStyle="#d9534f";x.beginPath();for(let i=0;i<12;i++){const q=i*.524,r=R*[1,.82,.95,.75][i%4];x.lineTo(r*Math.cos(q),r*Math.sin(q))}x.closePath();x.fill();ln(()=>x.arc(-2,1,R*.4,3,5),"#8f2a27")}
+  x.restore();
+}
+const rnd=j=>{const q=Math.sin(j*91.7+3.1)*43758.5;return q-Math.floor(q)};
+function scene(x,i,W,H,X,Y,k){
+  const L=LOC[i],G=Y(0),xl=-45/k+(0-X(0))/k,xr=(W-X(0))/k;
+  const grad=(y0,y1,a,b)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+  const box=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(X(a),Y(b+h),Math.max(w*k,.6),Math.max(h*k,.6))};
+  const dot=(a,b,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(X(a),Y(b),Math.max(r*k,.5),0,7);x.fill()};
+  const poly=(p,c)=>{x.fillStyle=c;x.beginPath();p.forEach(q=>x.lineTo(X(q[0]),Y(q[1])));x.fill()};
+  const line=(p,w,c)=>{x.strokeStyle=c;x.lineWidth=Math.max(w*k,.6);x.beginPath();p.forEach(q=>x.lineTo(X(q[0]),Y(q[1])));x.stroke()};
+  const each=(P,f)=>{for(let j=Math.floor(xl/P)-1;j*P<xr+P;j++)f(j*P,j)};
+  x.fillStyle=grad(0,G,L[5],L[6]);x.fillRect(0,0,W,H);
+  if(i==0){
+    for(let r=0;r<14;r++){box(xl,1.1+r*.8,xr-xl,.8,r%2?"#6d7580":"#79818c");box(xl,1.1+r*.8,xr-xl,.12,"#4a515b");
+      if(k>5)each(.55,(a,j)=>{const n=j*17+r*131;if(rnd(n)<.8){const c=["#8c2f2f","#2d4f7c","#c9c3b4","#2f2f35","#a8792d"][n%5&&Math.abs(n)%5];box(a,1.25+r*.8,.4,.45,c);dot(a+.2,1.85+r*.8,.11,"#b98a6c")}})}
+    box(xl,13.4,xr-xl,.5,"#2e343d");
+    each(12,a=>box(a,1.1,.18,12.3,"#3b424c"));
+    each(45,a=>{box(a,13.9,.5,14,"#59616b");box(a-1.5,27.9,3.5,1.6,"#2b3038");for(let c=0;c<5;c++)for(let r=0;r<2;r++)dot(a-1.1+c*.65,28.3+r*.7,.22,"#fff8d8")});
+    box(xl,0,xr-xl,1.1,"#17386b");each(6,(a,j)=>box(a+.3,.25,4.6,.6,j%2?"#d8dde4":"#b52e35"));
+  }
+  if(i==1){
+    each(1.2,(a,j)=>box(a,1.5,1.19,60,j%2?"#d9cfba":"#d3c8b1"));box(xl,0,xr-xl,1.5,"#5d7d86");
+    each(6,a=>{box(a,4.5,2.4,3,"#59616a");x.fillStyle=grad(Y(7.4),Y(4.6),"#eef7ff","#a9c6dd");x.fillRect(X(a+.1),Y(7.4),2.2*k,2.8*k);box(a+1.17,4.5,.06,3,"#59616a");box(a,6,2.4,.06,"#59616a")});
+    each(12,a=>{box(a+4,0,.08,2.8,"#8a5f36");box(a+4.9,0,.08,2.8,"#8a5f36");for(let r=1;r<18;r++)box(a+4,r*.15,.98,.05,"#b07c45")});
+    each(28,a=>{box(a+9,0,.15,3.5,"#4a4f55");box(a+9.15,2.9,.05,1.05,"#f4f6f8");box(a+9.2,3.03,.45,.04,"#d9601a");line([[a+9.22,3.03],[a+9.32,2.65],[a+9.55,2.65],[a+9.64,3.03]],.02,"#eee")});
+  }
+  if(i==2){
+    each(16,(a,j)=>{const f=3+Math.floor(rnd(j)*6),c=["#a9745c","#b9b2a4","#8b939d","#c6a878"][Math.abs(j)%4];
+      box(a,0,14.5,f*3+.6,c);box(a+12,0,2.5,f*3+.6,"#0002");box(a-.2,f*3+.6,14.9,.3,"#4d4a48");
+      for(let r=0;r<f;r++)for(let q=0;q<5;q++){const u=a+.9+q*2.7,v=r*3+.9;box(u-.08,v-.12,1.46,1.8,"#e4dfd5");box(u,v,1.3,1.6,rnd(j*50+r*7+q)<.2?"#e9cf8e":"#34475c");box(u,v+1,1.3,.6,"#ffffff22");box(u+.62,v,.06,1.6,"#e4dfd5")}});
+    each(19,a=>{box(a+3,0,.25,2.5,"#5b4330");for(let q=0;q<26;q++)dot(a+3.1+(rnd(q)-.5)*3,3.6+(rnd(q+40)-.5)*2.4,.6,["#3f6b34","#4f7f3c","#35582c"][q%3])});
+    each(24,a=>{box(a+11,0,.14,6,"#2f343a");box(a+11,5.95,1.1,.1,"#2f343a");box(a+11.8,5.8,.45,.16,"#f7edc4")});
+    each(31,(a,j)=>{const c=["#8d1f26","#243c5e","#d5d8db"][Math.abs(j)%3];poly([[a+15,.35],[a+15,.95],[a+16,1.02],[a+16.7,1.5],[a+18.2,1.48],[a+18.9,1],[a+19.5,.85],[a+19.5,.35]],c);poly([[a+16.3,1.02],[a+16.8,1.4],[a+18.1,1.4],[a+18.5,1.02]],"#2c3a4a");for(const q of[15.9,18.6]){dot(a+q,.33,.33,"#15171a");dot(a+q,.33,.18,"#9aa0a8")}});
+  }
+  if(i==3){
+    x.fillStyle=grad(Y(1.6),G,"#155a80","#4fb0bd");x.fillRect(0,Y(1.6),W,G-Y(1.6));
+    each(3,(a,j)=>box(a+rnd(j)*2,.2+rnd(j+9),1.2,.03,"#ffffff88"));
+    each(17,(a,j)=>{const t=[a+2+rnd(j)*2,7.5+rnd(j+5)*2];line([[a+2,0],[a+2.3,3],[a+2.9,5.6],t],.32,"#7b5a3a");for(const [u,v] of[[-3,-1],[-2.3,.6],[-.8,1.4],[1,1.3],[2.5,.5],[3,-1.1]]){poly([t,[t[0]+u*.5,t[1]+v+.5],[t[0]+u,t[1]+v-.5],[t[0]+u*.5,t[1]+v]],"#2f6b32")}});
+    each(13,(a,j)=>{box(a+8,0,.05,2,"#ddd");poly([[a+6.9,1.75],[a+7.5,2.2],[a+8,2.35],[a+8.6,2.2],[a+9.2,1.75]],j%2?"#c8423c":"#2e6fa8")});
+  }
+  if(i==4){
+    box(xl,0,xr-xl,60,"#2a3440");
+    for(let r=0;r<9;r++){box(xl,2.6+r*.75,xr-xl,.15,"#56616e");if(k>5)each(.6,(a,j)=>box(a,2.75+r*.75,.45,.4,rnd(j+r*99)<.4?"#7b8794":"#1f4d7a"))}
+    each(9,a=>{box(a,11,2.5,.3,"#fffbe8");box(a+1,11.3,.1,60,"#1b222b")});
+    box(xl,0,xr-xl,1.1,"#eef2f5");box(xl,0,xr-xl,.15,"#e0b512");box(xl,1.05,xr-xl,.08,"#b5232f");box(xl,1.13,xr-xl,1.27,"#cfe9ff2e");each(2,a=>box(a,1.1,.05,1.3,"#aeb9c4"));
+    each(60,a=>{for(let q=0;q<=1.83;q+=.2)line([[a+15+q,0],[a+15+q,1.22]],.01,"#fff");line([[a+15,0],[a+15,1.22],[a+16.83,1.22],[a+16.83,0]],.06,"#c8202c")});
+  }
+  if(i>4){
+    if(i==5){for(let j=0;j<160;j++){x.fillStyle="#fff"+(j%7?"7":"e");x.fillRect(rnd(j)*W,rnd(j+500)*G,1.4,1.4)}x.fillStyle=grad(30,70,"#8cc4ff","#17406e");x.beginPath();x.arc(W-70,50,19,0,7);x.fill()}
+    else{x.fillStyle="#fff6e6";x.beginPath();x.arc(W-70,50,9,0,7);x.fill()}
+    for(const [P,h,c] of[[53,18,i==5?"#4a4a4f":"#a5603f"],[29,8,i==5?"#66666b":"#8a4429"]])each(P,(a,j)=>{const q=h*(.5+rnd(j+P));poly([[a-P*.3,0],[a+P*.2,q*.8],[a+P*.4,q],[a+P*.6,q*(i==6?1:.7)],[a+P*1.2,0]],c)});
+    if(i==5){for(const s of[-1,1]){line([[12+s*1.6,2.2],[12+s*3.2,0]],.15,"#aaa");box(12+s*3.2-.45,0,.9,.1,"#ccc")}box(10,1.6,4,1.8,"#b8902f");poly([[10.5,3.4],[10.3,5.2],[11.2,6.4],[13,6.4],[13.7,5],[13.5,3.4]],"#b9bcc2");box(11.2,4.6,.8,.8,"#222a36")}
+    else{box(7,.8,2.4,.6,"#d9d6cf");box(6.8,1.4,2.8,.1,"#3b4a66");box(8.9,1.4,.1,.8,"#bbb");box(8.7,2.1,.5,.3,"#e6e3dc");for(const q of[7.2,8.2,9.2]){dot(q,.27,.27,"#222");dot(q,.27,.1,"#999")}}
+  }
+  x.fillStyle=grad(G,H,L[7],"#00000000");x.fillStyle=L[7];x.fillRect(0,G,W,H-G);
+  if(i==0)each(10,(a,j)=>{if(j%2){x.fillStyle="#ffffff14";x.fillRect(X(a),G,10*k,H-G)}});
+  if(i==1)each(.8,a=>{x.fillStyle="#6b431f66";x.fillRect(X(a),G,1,H-G)});
+  for(let j=0;j<700;j++){x.fillStyle=j%2?"#ffffff1c":"#00000022";x.fillRect(rnd(j)*W,G+rnd(j+900)*(H-G),i==4?14:2,i==4?1:2)}
+  x.fillStyle=grad(G,H,"#00000000","#00000066");x.fillRect(0,G,W,H-G);
+  // человек ростом 1,75 м для масштаба
+  const s=i>4?"#dfe2e6":"#23364f";line([[-1.75,0],[-1.6,.85],[-1.45,0]],.15,i>4?s:"#2b2f36");line([[-1.6,.85],[-1.6,1.42]],.38,s);line([[-1.6,1.38],[-1.25,1.15],[-1,1.35]],.09,s);dot(-1.6,1.62,.13,i>4?"#e9edf2":"#c49374");
+}
+function at(t){
+  const p=sim.pts;let j=p.findIndex(q=>q[0]>=t);if(j<0)return p[p.length-1];if(!j)return p[0];
+  const a=p[j-1],b=p[j],f=(t-a[0])/(b[0]-a[0]||1);return a.map((q,n)=>q+(b[n]-q)*f);
+}
+function draw(t){
+  const c=$("c");if(!c.clientWidth)return;const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  c.width=W*r;c.height=H*r;const x=c.getContext("2d");x.scale(r,r);
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const aim=+$("aim").value,all=sim.pts.concat(ideal.pts),xs=all.map(p=>p[1]).concat(aim),x0=Math.min(real?-3:0,...xs),x1=Math.max(1,...xs),y1=Math.max(real?3:1,...all.map(p=>p[2]));
+  const type=+$("obj").value,loc=+$("g").value,rad=OBJ[type][2],p=at(t),view=real?+$("cam").value:0,base=real?55:25;
+  const fit=Math.min((W-70)/(x1-x0),(H-base-30)/(y1*1.05)),k=view?W/view:fit;
+  let ox=45-x0*k,oy=H-base;
+  if(view){ox=W*.4-p[1]*k;if(p[1]>=0)ox=Math.min(ox,W*.3);oy=Math.max(H-base,H*.55+p[2]*k)}
+  const X=q=>ox+q*k,Y=q=>oy-q*k,lift=real?rad:0;
+  if(real){
+    scene(x,loc,W,H,X,Y,k);
+    const h=+$("h").value;if(h){x.fillStyle="#57504a";x.fillRect(X(-.5),Y(h),.5*k,h*k)}
+    x.fillStyle="#0005";x.beginPath();x.ellipse(X(p[1]),Y(0),Math.max(rad*k*1.3,3),Math.max(rad*k*.35,1.5),0,0,7);x.fill();
+  }else{
+    const span=Math.max((W-60)/k,(H-40)/k)/6,p10=10**Math.floor(Math.log10(span)),step=p10*[1,2,5,10].find(q=>q*p10>=span);
+    x.font="12px system-ui";x.strokeStyle=css("--grid");x.fillStyle=css("--mut");
+    const l=(a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()};
+    for(let q=0;X(q)<W;q+=step){l(X(q),0,X(q),Y(0));x.fillText(+q.toFixed(2)+" м",X(q)-8,H-8)}
+    for(let q=0;Y(q)>0;q+=step){l(45,Y(q),W,Y(q));if(q)x.fillText(+q.toFixed(2),4,Y(q)+4)}
+    x.strokeStyle=css("--ink");l(0,Y(0),W,Y(0));
+  }
+  const path=(pts,col,dash,w)=>{x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash);x.beginPath();pts.forEach(q=>x.lineTo(X(q[1]),Y(q[2]+lift)));x.stroke();x.setLineDash([])};
+  if(real)path(ideal.pts,"#ffffffaa",[6,6],1.5);
+  path(sim.pts.filter(q=>q[0]<=t).concat([p]),real?"#ffd23f":css("--acc"),[],2);
+  const cx=X(p[1]),cy=Y(p[2]+lift),R=real?rad*k:13,rot=p[1]/rad;
+  shape(x,type,cx,cy,R,rot);
+  if(aim>0){const a=X(aim),b=Y(0);x.strokeStyle="#e11d48";x.lineWidth=3;x.beginPath();x.moveTo(a,b);x.lineTo(a,b-34);x.stroke();x.fillStyle="#e11d48";x.beginPath();x.moveTo(a,b-34);x.lineTo(a+18,b-28);x.lineTo(a,b-22);x.fill()}
+  if($("vec").checked){const q=at(t+.02),o=at(Math.max(0,t-.02)),d=q[0]-o[0]||1,vx=(q[1]-o[1])/d,vy=(q[2]-o[2])/d,n=Math.hypot(vx,vy);
+    if(n>.1){const l=30+n*1.5,ex=cx+vx/n*l,ey=cy-vy/n*l,g=Math.atan2(ey-cy,ex-cx);x.strokeStyle="#00c2a8";x.lineWidth=3;x.beginPath();x.moveTo(cx,cy);x.lineTo(ex,ey);for(const w of[2.6,-2.6]){x.moveTo(ex,ey);x.lineTo(ex+9*Math.cos(g+w),ey+9*Math.sin(g+w))}x.stroke();x.fillStyle="#00c2a8";x.font="13px system-ui";x.fillText(n.toFixed(1)+" м/с",ex+6,ey)}}
+  const tag=(s,a,b)=>{x.font="13px system-ui";x.fillStyle="#000a";x.fillRect(a-5,b-14,x.measureText(s).width+10,20);x.fillStyle="#fff";x.fillText(s,a,b)};
+  tag("t = "+t.toFixed(2)+" с",12,22);
+  if(real){
+    if(R<8){x.strokeStyle="#fff";x.lineWidth=1;x.beginPath();x.arc(cx,cy,11,0,7);x.stroke()}
+    x.fillStyle="#000a";x.beginPath();x.arc(W-48,H-70,38,0,7);x.fill();shape(x,type,W-48,H-70,26,rot);
+    tag("Ø "+(rad*200).toFixed(0)+" см, лупа",W-105,H-12);
+  }
+}
+let T=0,dur=0,playing=false;
+function play(){
+  cancelAnimationFrame(raf);playing=true;$("pause").textContent="Пауза";let last=performance.now();
+  const frame=now=>{T=Math.min(dur,T+Math.max(0,now-last)/1000*$("rate").value);last=now;draw(T);if(T<dur)raf=requestAnimationFrame(frame);else playing=false};
+  raf=requestAnimationFrame(frame);
+}
+function update(animate){
+  cancelAnimationFrame(raf);
+  ["v","a","h","w"].forEach(i=>$(i+"v").textContent=$(i).value);
+  const mat=MAT[$("mat").value];
+  const L=LOC[$("g").value];
+  $("info").textContent=`Прыгучесть ${mat[1]}, трение ${mat[2]}`+(real?"":" (действуют в реализме)");
+  $("place").textContent=`g = ${L[1]} м/с²`+(real?`, поверхность меняет прыгучесть ×${L[3]}, трение ×${L[4]}`:"")+($("g").value=="1"||$("g").value=="5"?", ветра нет":"");
+  sim=run(real);ideal=real?run(false):sim;
+  const f=sim.first,cell=(n,v)=>`<div><span>${n}</span><b>${v}</b></div>`,u=(q,s)=>q.toFixed(2)+" "+s,end=sim.pts[sim.pts.length-1];
+  $("out").innerHTML=f?cell("Время до падения",u(f.t,"с"))+cell("Дальность",u(f.x,"м"))+cell("Макс. высота",u(sim.H,"м"))+cell("Скорость удара",u(f.v,"м/с"))+cell("Энергия удара",u(sim.m*f.v**2/2,"Дж"))+(real?cell("Отскоков",sim.n)+cell("Конец (без качения)",u(end[1],"м"))+cell("Дальность без воздуха",u(ideal.first.x,"м")):"")+(+$("aim").value>0?cell("Первое касание до мишени",u(Math.abs(f.x-$("aim").value),"м")):""):"Тело не успело упасть за 200 с";
+  $("note").textContent=real?"Учтены сопротивление воздуха, ветер, отскоки и трение при ударе. Качение и вращение не учитываются. Пунктир — тот же бросок без воздуха. Свойства предметов приближённые.":"Без воздуха: T = (v·sin α + √(v²·sin² α + 2gh)) / g, L = v·cos α · T, H = h + v²·sin² α / 2g. Масса не влияет на траекторию, только на энергию.";
+  dur=sim.pts[sim.pts.length-1][0];T=animate||real?0:dur;playing=false;$("pause").textContent="Пауза";$("cam").disabled=!real;
+  draw(T);if(animate)play();
+}
+function preset(){const o=OBJ[$("obj").value];$("m").value=o[1];$("mat").value=o[4]}
+function mode(r){real=r;$("real").setAttribute("aria-pressed",r);$("sci").setAttribute("aria-pressed",!r);$("windBox").hidden=!r;update()}
+$("obj").onchange=()=>{preset();update()};
+["mat","m","v","a","h","g","w"].forEach(i=>$(i).oninput=()=>update());
+$("sci").onclick=()=>mode(false);$("real").onclick=()=>mode(true);
+$("go").onclick=()=>update(true);
+addEventListener("resize",()=>draw(T));
+$("cam").onchange=$("vec").onchange=()=>draw(T);$("aim").oninput=()=>update();
+$("pause").onclick=()=>{if(playing){cancelAnimationFrame(raf);playing=false;$("pause").textContent="Продолжить"}else if(T<dur)play()};
+preset();update();
+const main=document.querySelector("main"),traj=$("traj");
+function scrolled(){
+  const q=Math.min(1,scrollY/(innerHeight*.7)),d=.08+.92*q,pt=traj.getPointAtLength(d*traj.getTotalLength());
+  traj.style.strokeDashoffset=1-d;$("dot").setAttribute("cx",pt.x);$("dot").setAttribute("cy",pt.y);
+  const all=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  $("ball").style.transform=`translateY(${(1-Math.abs(Math.cos(all*Math.PI*4))*(1-all*.7))*(innerHeight-30)}px)`;
+}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.3});
+document.querySelectorAll(".drop").forEach(e=>io.observe(e));
+function show(){const sim_=location.hash=="#sim";$("land").hidden=sim_;main.hidden=!sim_;scrollTo(0,0);if(sim_)draw(T);else{cancelAnimationFrame(raf);playing=false;scrolled()}}
+$("enter").onclick=()=>location.hash="sim";$("back").onclick=()=>location.hash="top";
+addEventListener("hashchange",show);addEventListener("scroll",()=>{if(main.hidden)scrolled()});
+show();
+</script>
+</body></html>
